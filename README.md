@@ -4,6 +4,17 @@
 - **Proyecto PA-08 — Membresías, Clases y Reservas de Centro Deportivo** · Programación Aplicada · Gestión 2026-2.
 - Arquitectura de punta a punta: **React (web) y React Native (móvil) → API REST con JWT → Spring Boot (hexagonal) → PostgreSQL con Flyway**.
 
+## 📱 Descargar APK
+
+| | |
+|---|---|
+| **Descarga** | [**FitClub-v1.0.1.apk**](https://github.com/Javier758-ux/FitClub/releases/download/v1.0.1/FitClub-v1.0.1.apk) · [página del release](https://github.com/Javier758-ux/FitClub/releases/tag/v1.0.1) |
+| **Versión** | 1.0.1 (versionCode 2) · paquete `com.fitclub.mobilev3` · 94,7 MB |
+| **Requisitos** | Android 7.0 o superior |
+| **Servidor** | Se conecta por defecto al backend de Render (`https://fitclub-dv4o.onrender.com/api`) |
+
+Para instalarla: descargar el archivo en el celular, abrirlo y permitir instalar apps de esta fuente. Si había otra versión de FitClub instalada, desinstalarla primero.
+
 ## 1. Problema
 
 - Un centro deportivo que controla socios, membresías, clases y reservas en planillas, cuadernos o mensajería no tiene una fuente única y validada de quién puede entrenar, qué clases tienen cupo ni quién asistió.
@@ -172,7 +183,7 @@ La aplicación queda en `http://localhost:5173` y usa `VITE_API_URL=http://local
 
 ### 9.5 App móvil (APK)
 
-1. Instalar la APK en el celular por USB:
+1. Descargar la APK desde el [release v1.0.1](https://github.com/Javier758-ux/FitClub/releases/tag/v1.0.1) e instalarla en el celular (o por USB):
    ```bash
    adb install -r FitClub-v1.0.1.apk
    ```
