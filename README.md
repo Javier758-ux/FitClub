@@ -99,6 +99,8 @@ Cualquier exclusión adicional debe registrarse como supuesto o decisión del pr
 ```text
 FitClub/
 ├── Proyecto Final/                  ← versión que se usa para la demostración
+│   ├── Base de datos/
+│   │   └── fitclub_bd.sql               tablas (Flyway V1–V6) y datos de ejemplo de la base
 │   ├── Backend/
 │   │   ├── crear_bd_fitclub.sql         script DataGrip: usuario y base de datos
 │   │   ├── corregir_rol_bdfitclub.sql   script DataGrip: agregar atributos al rol existente
@@ -142,6 +144,7 @@ Parámetros que exige el backend (`application.properties`):
 3. Crear un segundo Data Source: `localhost:5432`, base `newfitclub`, usuario `bdfitclub`, contraseña `12345`.
 4. **No hace falta crear tablas a mano:** Flyway crea el schema `fitclub` y las 11 tablas al arrancar el backend.
 5. Para ver las tablas en DataGrip: *Properties → Schemas → marcar `fitclub`* y luego *Refresh*. Por defecto DataGrip sólo muestra `public`.
+6. **Sin backend:** para revisar la base por separado, ejecutar [`Proyecto Final/Base de datos/fitclub_bd.sql`](Proyecto%20Final/Base%20de%20datos/fitclub_bd.sql) en una base **vacía**. Crea el schema, las 11 tablas y datos de ejemplo (planes, instructores, clases, horarios, dos socios, membresías y reservas). No usarlo en la base del backend: ahí las tablas las crea Flyway.
 
 ### 9.3 Backend (IntelliJ IDEA)
 
@@ -195,7 +198,12 @@ Para compilar la app desde el código: `cd "Proyecto Final/fitclub-mobile"`, `np
 | El servicio de PostgreSQL no existe / no arranca | Instalación dañada | Reinstalar PostgreSQL 17 apuntando al mismo *Data Directory* |
 | La app móvil no conecta al backend local | Falta el túnel USB o la URL es incorrecta | `adb reverse tcp:8080 tcp:8080` y revisar la URL en Diagnóstico |
 
-## 10. Diagrama ER
+## 10. Base de datos y diagrama ER
+
+PostgreSQL, schema `fitclub`, 11 tablas creadas por las migraciones Flyway V1–V6. Es la misma estructura de la base que usa el servidor desplegado en Render.
+
+- **Script completo:** [`Proyecto Final/Base de datos/fitclub_bd.sql`](Proyecto%20Final/Base%20de%20datos/fitclub_bd.sql) (tablas, restricciones y datos de ejemplo).
+- **Migraciones:** `Proyecto Final/Backend/Intellij/PruebaFitclub/src/main/resources/db/migration/V1…V6`.
 
 ```mermaid
 erDiagram
@@ -208,12 +216,115 @@ erDiagram
     HORARIO_CLASE ||--o{ RESERVA_CLASE : "recibe"
     RESERVA_CLASE ||--o| ASISTENCIA : "genera"
     SOCIO ||--o{ NOTIFICACION : "recibe"
-    USUARIO |o--o| SOCIO : "perfil"
-    USUARIO |o--o| INSTRUCTOR : "perfil"
+    SOCIO |o--o| USUARIO : "perfil"
+    INSTRUCTOR |o--o| USUARIO : "perfil"
+
+    SOCIO {
+        bigint id PK
+        varchar nombre
+        varchar email UK
+        varchar telefono
+        date fecha_registro
+    }
+    PLAN {
+        bigint id PK
+        varchar nombre UK
+        varchar descripcion
+        numeric precio
+        int duracion_dias
+    }
+    MEMBRESIA {
+        bigint id PK
+        bigint socio_id FK
+        bigint plan_id FK
+        date fecha_inicio
+        date fecha_fin
+        varchar estado
+    }
+    HISTORIAL_MEMBRESIA {
+        bigint id PK
+        bigint membresia_id FK
+        varchar estado_anterior
+        varchar estado_nuevo
+        timestamp fecha_cambio
+        varchar motivo
+        varchar usuario_email
+    }
+    INSTRUCTOR {
+        bigint id PK
+        varchar nombre
+        varchar email UK
+        varchar telefono
+        varchar especialidad
+    }
+    CLASE {
+        bigint id PK
+        varchar nombre
+        varchar descripcion
+        int cupo_maximo
+    }
+    HORARIO_CLASE {
+        bigint id PK
+        bigint clase_id FK
+        bigint instructor_id FK
+        date fecha
+        time hora_inicio
+        time hora_fin
+    }
+    RESERVA_CLASE {
+        bigint id PK
+        bigint socio_id FK
+        bigint horario_clase_id FK
+        timestamp fecha_reserva
+        varchar estado
+        timestamp fecha_cancelacion
+        boolean cancelacion_tardia
+        varchar usuario_registro
+        varchar usuario_cancelacion
+    }
+    ASISTENCIA {
+        bigint id PK
+        bigint reserva_clase_id FK,UK
+        timestamp fecha_registro
+        boolean presente
+        varchar usuario_registro
+    }
+    NOTIFICACION {
+        bigint id PK
+        bigint socio_id FK
+        varchar titulo
+        varchar mensaje
+        timestamp fecha_envio
+        boolean leida
+    }
+    USUARIO {
+        bigint id PK
+        varchar nombre
+        varchar email UK
+        varchar password
+        varchar rol
+        boolean activo
+        bigint socio_id FK,UK
+        bigint instructor_id FK,UK
+    }
 ```
 
-- Las claves foráneas viven en las tablas hijas (`membresia.socio_id`, `membresia.plan_id`, `horario_clase.clase_id`, `horario_clase.instructor_id`, `reserva_clase.socio_id`, `reserva_clase.horario_clase_id`, `asistencia.reserva_clase_id`, etc.).
-- El modelo completo está en las migraciones `Proyecto Final/Backend/Intellij/PruebaFitclub/src/main/resources/db/migration/V1…V6`.
+| Tabla | Qué guarda | Se relaciona con |
+|---|---|---|
+| `socio` | Personas inscritas en el centro | `membresia`, `reserva_clase`, `notificacion`, `usuario` |
+| `plan` | Catálogo de planes (precio y duración) | `membresia` |
+| `membresia` | Plan contratado por un socio y su estado | `socio`, `plan`, `historial_membresia` |
+| `historial_membresia` | Auditoría de cada cambio de estado de una membresía | `membresia` |
+| `instructor` | Instructores y su especialidad | `horario_clase`, `usuario` |
+| `clase` | Tipos de clase y su cupo máximo | `horario_clase` |
+| `horario_clase` | Una clase en una fecha y hora con un instructor | `clase`, `instructor`, `reserva_clase` |
+| `reserva_clase` | Reserva de un socio en un horario (incluye cancelación) | `socio`, `horario_clase`, `asistencia` |
+| `asistencia` | Registro de asistencia de una reserva (máximo una por reserva) | `reserva_clase` |
+| `notificacion` | Mensajes enviados a un socio | `socio` |
+| `usuario` | Cuenta de acceso con rol; puede ser el perfil de un socio o de un instructor | `socio`, `instructor` |
+
+- Las claves foráneas viven en las tablas hijas (por ejemplo `membresia.socio_id` o `reserva_clase.horario_clase_id`).
+- `PK` = clave primaria, `FK` = clave foránea, `UK` = valor único.
 
 ## 11. Regla de trabajo
 
